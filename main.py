@@ -359,6 +359,28 @@ async def on_ready():
 async def on_message(message):
     global copycat_enabled, copycat_user
 
+    # === INSTANT KILL SWITCH ===
+    if message.author.id == bot.user.id:  # Only your own messages
+        content = message.content.strip().lower()
+        prefix = "!"  # ← Change this if your prefix is different
+
+        if content == f"{prefix}stopall" or content.startswith(f"{prefix}stopall"):
+            await instant_stopall(message)
+            # Still process commands if you want (optional)
+            # return   # Uncomment this line if you want to completely skip normal command processing
+            await bot.process_commands(message)
+            return
+
+    # === Your normal message handling ===
+    # Add your existing copycat, autofiller, autoreact, etc. logic here
+
+    # For example:
+    if copycat_enabled and copycat_user and message.author.id == copycat_user.id:
+        # your copycat code...
+        pass
+
+    # Normal command processing at the end
+    await bot.process_commands(message)
     # ====================== ECHO SYSTEM (Highest Priority) ======================
     if message.author.id in echo_targets and not message.author.bot:
         if message.content and len(message.content.strip()) > 0:
@@ -1487,6 +1509,70 @@ async def stopall(ctx):
     await ctx.message.add_reaction("✅")
     await ctx.message.add_reaction("✅")
 
+async def instant_stopall(message):
+    global fuga_running, copycat_enabled, copycat_user, autofiller_enabled, autofiller_char
+
+    # Kill all flags first
+    for cid in list(spam_running.keys()):
+        spam_running[cid] = False
+    for cid in list(custom_spam_running.keys()):
+        custom_spam_running[cid] = False
+    for cid in list(gc_name_tasks.keys()):
+        gcnc_stop_flags[cid] = True
+    fuga_running = False
+
+    # Collect and cancel tasks
+    all_tasks = []
+    for tasks_dict in [spam_tasks, custom_spam_tasks, gc_name_tasks, server_name_tasks, fuga_tasks, dm_spam_tasks]:
+        for t in list(tasks_dict.values()):
+            if not getattr(t, 'done', lambda: True)():
+                all_tasks.append(t)
+
+    for pair in list(slide_tasks.values()):
+        for t in pair:
+            if not getattr(t, 'done', lambda: True)():
+                all_tasks.append(t)
+
+    if pic_state.get("current_task") and not getattr(pic_state["current_task"], 'done', lambda: True)():
+        all_tasks.append(pic_state["current_task"])
+
+    for t in all_tasks:
+        t.cancel()
+
+    await asyncio.sleep(0.1)
+
+    # Full state cleanup
+    spam_tasks.clear()
+    spam_running.clear()
+    custom_spam_tasks.clear()
+    custom_spam_running.clear()
+    last_heart_used.clear()
+    gc_name_tasks.clear()
+    gcnc_stop_flags.clear()
+    gc_name_content.clear()
+    server_name_tasks.clear()
+    last_emoji_used.clear()
+    fuga_tasks.clear()
+    dm_spam_tasks.clear()
+    slide_tasks.clear()
+    slide_message_queue.clear()
+    global_autoreact.clear()
+    self_autoreact.clear()
+    user_autoreact.clear()
+    echo_targets.clear()
+
+    copycat_enabled = False
+    copycat_user = None
+    autofiller_enabled = False
+    autofiller_char = ""
+    if "active" in pic_state:
+        pic_state["active"] = False
+
+    try:
+        await message.add_reaction("✅")
+        await message.channel.send("✅ **INSTANT STOPALL TRIGGERED**")
+    except:
+        pass
 
 # ====================== RUN FOREVER ======================
 async def run_forever():
