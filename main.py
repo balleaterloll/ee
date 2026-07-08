@@ -1095,7 +1095,7 @@ async def fuga(ctx, *users: discord.User):
     fuga_tasks[channel_id] = task
    
     target_list = ", ".join(user.mention for user in users)
-    await ctx.send("https://tenor.com/view/sukuna-gif-4563588234089923120")
+    await ctx.send("https://tenor.com/view/satoru-gojo-hollow-purple-jujutsu-kaisen-gif-20963812")
     await ctx.send(f"🚀 **FUGA STARTED** → {target_list}", delete_after=5)
 
 
@@ -1389,7 +1389,9 @@ async def resetall(ctx):
 async def stopall(ctx):
     global fuga_running, copycat_enabled, copycat_user, autofiller_enabled, autofiller_char
 
-    # 1. Flip all running flags FIRST so loops exit on next iteration
+    stopped_count = 0
+
+    # 1. Disable all running flags immediately
     for cid in list(spam_running.keys()):
         spam_running[cid] = False
     for cid in list(custom_spam_running.keys()):
@@ -1398,52 +1400,90 @@ async def stopall(ctx):
         gcnc_stop_flags[cid] = True
     fuga_running = False
 
-    # 2. Collect every active task
+    # 2. Collect ALL active tasks (more robust)
     all_tasks = []
-    for t in spam_tasks.values():
-        if not t.done(): all_tasks.append(t)
-    for t in custom_spam_tasks.values():
-        if not t.done(): all_tasks.append(t)
-    for t in gc_name_tasks.values():
-        if not t.done(): all_tasks.append(t)
-    for t in server_name_tasks.values():
-        if not t.done(): all_tasks.append(t)
-    for t in fuga_tasks.values():
-        if not t.done(): all_tasks.append(t)
-    for t in dm_spam_tasks.values():
-        if not t.done(): all_tasks.append(t)
-    for pair in slide_tasks.values():
+
+    # Spam tasks
+    for t in list(spam_tasks.values()):
+        if not t.done():
+            all_tasks.append(t)
+    for t in list(custom_spam_tasks.values()):
+        if not t.done():
+            all_tasks.append(t)
+
+    # GC name tasks
+    for t in list(gc_name_tasks.values()):
+        if not t.done():
+            all_tasks.append(t)
+
+    # Server name tasks
+    for t in list(server_name_tasks.values()):
+        if not t.done():
+            all_tasks.append(t)
+
+    # Fuga tasks
+    for t in list(fuga_tasks.values()):
+        if not t.done():
+            all_tasks.append(t)
+
+    # DM spam
+    for t in list(dm_spam_tasks.values()):
+        if not t.done():
+            all_tasks.append(t)
+
+    # Slide tasks
+    for pair in list(slide_tasks.values()):
         for t in pair:
-            if not t.done(): all_tasks.append(t)
+            if not t.done():
+                all_tasks.append(t)
+
+    # Picture task
     if pic_state.get("current_task") and not pic_state["current_task"].done():
         all_tasks.append(pic_state["current_task"])
 
-    # 3. Cancel all at once, then yield ONE tick so CancelledError propagates.
-    #    Do NOT await the tasks — they may be mid-HTTP-request on the same GC
-    #    which would cause this coroutine to hang until Discord responds.
+    stopped_count = len(all_tasks)
+
+    # 3. Cancel everything + give a tiny yield for cancellation to propagate
     for t in all_tasks:
-        t.cancel()
-    await asyncio.sleep(0)
+        if not t.done():
+            t.cancel()
 
-    stopped = len(all_tasks)
+    await asyncio.sleep(0.1)  # Slightly longer yield helps
 
-    # 4. Clear all state
-    spam_tasks.clear(); spam_running.clear()
-    custom_spam_tasks.clear(); custom_spam_running.clear(); last_heart_used.clear()
-    gc_name_tasks.clear(); gcnc_stop_flags.clear(); gc_name_content.clear()
-    server_name_tasks.clear(); last_emoji_used.clear()
+    # 4. Aggressive cleanup
+    spam_tasks.clear()
+    spam_running.clear()
+    custom_spam_tasks.clear()
+    custom_spam_running.clear()
+    last_heart_used.clear()
+
+    gc_name_tasks.clear()
+    gcnc_stop_flags.clear()
+    gc_name_content.clear()
+
+    server_name_tasks.clear()
+    last_emoji_used.clear()
+
     fuga_tasks.clear()
     dm_spam_tasks.clear()
-    slide_tasks.clear(); slide_message_queue.clear()
-    global_autoreact.clear(); self_autoreact.clear(); user_autoreact.clear()
+
+    slide_tasks.clear()
+    slide_message_queue.clear()
+
+    global_autoreact.clear()
+    self_autoreact.clear()
+    user_autoreact.clear()
     echo_targets.clear()
+
     copycat_enabled = False
     copycat_user = None
     autofiller_enabled = False
     autofiller_char = ""
-    pic_state["active"] = False
 
-    await ctx.send(f"✅ **ALL TASKS STOPPED**\n**TOTAL TASKS STOPPED:** `{stopped}`")
+    if "current_task" in pic_state:
+        pic_state["active"] = False
+
+    await ctx.send(f"✅ **ALL TASKS STOPPED**\n**TOTAL TASKS STOPPED:** `{stopped_count}`")
     await ctx.message.add_reaction("✅")
     await ctx.message.add_reaction("✅")
 
