@@ -714,7 +714,7 @@ custom_spam_tasks = {}
 spam_running = {}          
 custom_spam_running = {} 
 
-cat_emojis = ["😺", "😸", "😹", "😻", "😼", "😽", "🙀", "😿", "😾", "🐱"]
+cat_emojis = ["🥺", "😀", "😘", "😍", "😭", "🤣", "😰", "😈", "😊", "😪"]
 
 # ====================== Spam ======================
 @bot.command()
