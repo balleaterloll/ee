@@ -1483,19 +1483,27 @@ async def stopall(ctx):
     copycat_enabled = False
     copycat_user = None
     autofiller_enabled = False
-    autofiller_char = ""
+@bot.command()
+async def stopall(ctx):
+    await ctx.message.delete()
 
-    if "current_task" in pic_state:
-        pic_state["active"] = False
+    # Permission Check
+    owner_ids = config.get("owner_ids", [])
+    is_owner = ctx.author.id in [int(x) for x in owner_ids]
+    is_sudo = str(ctx.author.id) in config.get("remote-users", [])
 
-    await ctx.send(f"✅ **ALL TASKS STOPPED**\n**TOTAL TASKS STOPPED:** `{stopped_count}`")
-    await ctx.message.add_reaction("✅")
-    await ctx.message.add_reaction("✅")
+    if not (is_owner or is_sudo):
+        await ctx.send("> **❌ Only Owner or Sudo can use this.**", delete_after=5)
+        return
 
+    await instant_stopall(ctx.message)
+
+
+# ====================== INSTANT KILL SWITCH ======================
 async def instant_stopall(message):
     global fuga_running, copycat_enabled, copycat_user, autofiller_enabled, autofiller_char
 
-    # Kill all flags first
+    # 1. Flip all flags
     for cid in list(spam_running.keys()):
         spam_running[cid] = False
     for cid in list(custom_spam_running.keys()):
@@ -1504,19 +1512,24 @@ async def instant_stopall(message):
         gcnc_stop_flags[cid] = True
     fuga_running = False
 
-    # Collect and cancel tasks
+    # 2. Collect and cancel all tasks
     all_tasks = []
-    for tasks_dict in [spam_tasks, custom_spam_tasks, gc_name_tasks, server_name_tasks, fuga_tasks, dm_spam_tasks]:
-        for t in list(tasks_dict.values()):
-            if not getattr(t, 'done', lambda: True)():
-                all_tasks.append(t)
-
+    for t in list(spam_tasks.values()):
+        if not t.done(): all_tasks.append(t)
+    for t in list(custom_spam_tasks.values()):
+        if not t.done(): all_tasks.append(t)
+    for t in list(gc_name_tasks.values()):
+        if not t.done(): all_tasks.append(t)
+    for t in list(server_name_tasks.values()):
+        if not t.done(): all_tasks.append(t)
+    for t in list(fuga_tasks.values()):
+        if not t.done(): all_tasks.append(t)
+    for t in list(dm_spam_tasks.values()):
+        if not t.done(): all_tasks.append(t)
     for pair in list(slide_tasks.values()):
         for t in pair:
-            if not getattr(t, 'done', lambda: True)():
-                all_tasks.append(t)
-
-    if pic_state.get("current_task") and not getattr(pic_state["current_task"], 'done', lambda: True)():
+            if not t.done(): all_tasks.append(t)
+    if pic_state.get("current_task") and not pic_state["current_task"].done():
         all_tasks.append(pic_state["current_task"])
 
     for t in all_tasks:
@@ -1524,21 +1537,25 @@ async def instant_stopall(message):
 
     await asyncio.sleep(0.1)
 
-    # Full state cleanup
+    # 3. Clear everything
     spam_tasks.clear()
     spam_running.clear()
     custom_spam_tasks.clear()
     custom_spam_running.clear()
     last_heart_used.clear()
+
     gc_name_tasks.clear()
     gcnc_stop_flags.clear()
     gc_name_content.clear()
+
     server_name_tasks.clear()
     last_emoji_used.clear()
+
     fuga_tasks.clear()
     dm_spam_tasks.clear()
     slide_tasks.clear()
     slide_message_queue.clear()
+
     global_autoreact.clear()
     self_autoreact.clear()
     user_autoreact.clear()
@@ -1548,14 +1565,15 @@ async def instant_stopall(message):
     copycat_user = None
     autofiller_enabled = False
     autofiller_char = ""
-    if "active" in pic_state:
-        pic_state["active"] = False
+    pic_state["active"] = False
 
     try:
         await message.add_reaction("✅")
-        await message.channel.send("✅ **INSTANT STOPALL TRIGGERED**")
+        await message.channel.send("> **🛑 ALL TASKS FORCE STOPPED**")
     except:
         pass
+
+    print("[INSTANT STOPALL] Everything stopped.")
 
 # ====================== RUN FOREVER ======================
 async def run_forever():
