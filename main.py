@@ -1389,100 +1389,7 @@ async def resetall(ctx):
     await ctx.send("🧹 **All image slots have been cleared.**")
 
 
-@bot.command()
-@is_authorized()
-async def stopall(ctx):
-    global fuga_running, copycat_enabled, copycat_user, autofiller_enabled, autofiller_char
 
-    stopped_count = 0
-
-    # 1. Disable all running flags immediately
-    for cid in list(spam_running.keys()):
-        spam_running[cid] = False
-    for cid in list(custom_spam_running.keys()):
-        custom_spam_running[cid] = False
-    for cid in list(gc_name_tasks.keys()):
-        gcnc_stop_flags[cid] = True
-    fuga_running = False
-
-    # 2. Collect ALL active tasks (more robust)
-    all_tasks = []
-
-    # Spam tasks
-    for t in list(spam_tasks.values()):
-        if not t.done():
-            all_tasks.append(t)
-    for t in list(custom_spam_tasks.values()):
-        if not t.done():
-            all_tasks.append(t)
-
-    # GC name tasks
-    for t in list(gc_name_tasks.values()):
-        if not t.done():
-            all_tasks.append(t)
-
-    # Server name tasks
-    for t in list(server_name_tasks.values()):
-        if not t.done():
-            all_tasks.append(t)
-
-    # Fuga tasks
-    for t in list(fuga_tasks.values()):
-        if not t.done():
-            all_tasks.append(t)
-
-    # DM spam
-    for t in list(dm_spam_tasks.values()):
-        if not t.done():
-            all_tasks.append(t)
-
-    # Slide tasks
-    for pair in list(slide_tasks.values()):
-        for t in pair:
-            if not t.done():
-                all_tasks.append(t)
-
-    # Picture task
-    if pic_state.get("current_task") and not pic_state["current_task"].done():
-        all_tasks.append(pic_state["current_task"])
-
-    stopped_count = len(all_tasks)
-
-    # 3. Cancel everything + give a tiny yield for cancellation to propagate
-    for t in all_tasks:
-        if not t.done():
-            t.cancel()
-
-    await asyncio.sleep(0.1)  # Slightly longer yield helps
-
-    # 4. Aggressive cleanup
-    spam_tasks.clear()
-    spam_running.clear()
-    custom_spam_tasks.clear()
-    custom_spam_running.clear()
-    last_heart_used.clear()
-
-    gc_name_tasks.clear()
-    gcnc_stop_flags.clear()
-    gc_name_content.clear()
-
-    server_name_tasks.clear()
-    last_emoji_used.clear()
-
-    fuga_tasks.clear()
-    dm_spam_tasks.clear()
-
-    slide_tasks.clear()
-    slide_message_queue.clear()
-
-    global_autoreact.clear()
-    self_autoreact.clear()
-    user_autoreact.clear()
-    echo_targets.clear()
-
-    copycat_enabled = False
-    copycat_user = None
-    autofiller_enabled = False
 @bot.command()
 async def stopall(ctx):
     await ctx.message.delete()
@@ -1512,7 +1419,7 @@ async def instant_stopall(message):
         gcnc_stop_flags[cid] = True
     fuga_running = False
 
-    # 2. Collect and cancel all tasks
+    # 2. Cancel tasks
     all_tasks = []
     for t in list(spam_tasks.values()):
         if not t.done(): all_tasks.append(t)
@@ -1537,25 +1444,21 @@ async def instant_stopall(message):
 
     await asyncio.sleep(0.1)
 
-    # 3. Clear everything
+    # 3. Clear all state
     spam_tasks.clear()
     spam_running.clear()
     custom_spam_tasks.clear()
     custom_spam_running.clear()
     last_heart_used.clear()
-
     gc_name_tasks.clear()
     gcnc_stop_flags.clear()
     gc_name_content.clear()
-
     server_name_tasks.clear()
     last_emoji_used.clear()
-
     fuga_tasks.clear()
     dm_spam_tasks.clear()
     slide_tasks.clear()
     slide_message_queue.clear()
-
     global_autoreact.clear()
     self_autoreact.clear()
     user_autoreact.clear()
