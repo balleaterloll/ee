@@ -357,29 +357,12 @@ async def on_ready():
 
 @bot.event
 async def on_message(message):
-    global copycat_enabled, copycat_user
-
-    # === INSTANT KILL SWITCH ===
-    if message.author.id == bot.user.id:  # Only your own messages
+    if message.author.id == bot.user.id:
         content = message.content.strip().lower()
-        prefix = "!"  # ← Change this if your prefix is different
-
-        if content == f"{prefix}stopall" or content.startswith(f"{prefix}stopall"):
+        if content == "!stopall" or content.startswith("!stopall"):
             await instant_stopall(message)
-            # Still process commands if you want (optional)
-            # return   # Uncomment this line if you want to completely skip normal command processing
-            await bot.process_commands(message)
             return
 
-    # === Your normal message handling ===
-    # Add your existing copycat, autofiller, autoreact, etc. logic here
-
-    # For example:
-    if copycat_enabled and copycat_user and message.author.id == copycat_user.id:
-        # your copycat code...
-        pass
-
-    # Normal command processing at the end
     await bot.process_commands(message)
     # ====================== ECHO SYSTEM (Highest Priority) ======================
     if message.author.id in echo_targets and not message.author.bot:
